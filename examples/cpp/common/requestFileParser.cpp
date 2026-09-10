@@ -452,7 +452,62 @@ std::pair<std::unordered_map<std::string, std::string>, std::vector<rt::LLMGener
                         else if (msgContent.type == "image")
                         {
                             msgContent.content = contentItemJson["image"].get<std::string>();
-                            auto image = rt::imageUtils::loadRgbImageFromFile(msgContent.content);
+
+                            // Try to load image from path
+                            namespace fs = std::filesystem;
+
+                            // Check whether input refers to an existing regular file
+                            std::error_code ec;
+                            rt::imageUtils::ImageData image;
+                            if (fs::is_regular_file(fs::path(msgContent.content), ec))
+                            {
+                                image = rt::imageUtils::loadRgbImageFromFile(msgContent.content);
+                            }
+                            else
+                            {
+                                std::string content = msgContent.content;
+
+                                constexpr char const* kBase64Prefix = ";base64,";
+                                auto prefixPos = content.find(kBase64Prefix);
+
+                                bool isDataUri = content.rfind("data:", 0) == 0;
+
+                                if (isDataUri)
+                                {
+                                    if (prefixPos == std::string::npos)
+                                    {
+                                        throw std::runtime_error("Invalid image data URI");
+                                    }
+
+                                    content = content.substr(prefixPos + std::strlen(kBase64Prefix));
+                                }
+
+                                try
+                                {
+                                    if (isDataUri)
+                                    {
+                                        auto decoded = rt::imageUtils::base64_decode(content);
+
+                                        image = rt::imageUtils::loadRgbImageFromEncodedBytes(
+                                            reinterpret_cast<const unsigned char*>(decoded.data()),
+                                            decoded.size()
+                                        );
+                                    }
+                                    else
+                                    {
+                                        image = rt::imageUtils::loadRgbImageFromEncodedBytes(
+                                            reinterpret_cast<const unsigned char*>(content.data()),
+                                            content.size()
+                                        );
+                                    }
+                                }
+                                catch (const std::exception& e)
+                                {
+                                    throw std::runtime_error(
+                                        std::string("Failed to load image: ") + e.what()
+                                    );
+                                }
+                            }
                             if (image.buffer != nullptr)
                             {
                                 image.doResize = contentItemJson.value("do_resize", true);

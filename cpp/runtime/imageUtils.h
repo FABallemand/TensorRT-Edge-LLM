@@ -161,6 +161,14 @@ public:
 ImageData loadRgbImageFromFile(std::string const& path);
 
 /*!
+ * @brief Decode image encoded as base64 string
+ * @param input Base64 encoded string
+ * @return Decoded string
+ * @throws std::runtime_error if base64 string cannot be decoded
+ */
+std::string base64_decode(std::string const& input);
+
+/*!
  * @brief Decode encoded image bytes into pinned host RGB
  * @param data Pointer to encoded image data in memory
  * @param size Size of encoded image data in bytes

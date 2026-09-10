@@ -456,6 +456,45 @@ ImageData loadRgbImageFromEncodedBytes(unsigned char const* data, size_t size)
     return ImageData(std::move(imgTensor));
 }
 
+std::string base64_decode(std::string const& input)
+{
+    static constexpr char table[]
+        = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+          "abcdefghijklmnopqrstuvwxyz"
+          "0123456789+/";
+
+    std::string output;
+    int val = 0;
+    int bits = -8;
+
+    for (unsigned char c : input)
+    {
+        if (c == '=')
+        {
+            break;
+        }
+
+        char const* p = std::char_traits<char>::find(table, 64, c);
+        if (!p)
+        {
+            // Optionally ignore whitespace instead:
+            // if (c == ' ' || c == '\n' || c == '\r' || c == '\t') continue;
+            throw std::invalid_argument("Invalid Base64 character");
+        }
+
+        val = (val << 6) + static_cast<int>(p - table);
+        bits += 6;
+
+        if (bits >= 0)
+        {
+            output.push_back(static_cast<char>((val >> bits) & 0xFF));
+            bits -= 8;
+        }
+    }
+
+    return output;
+}
+
 ImageData loadRgbVideoFromFrames(std::vector<std::string> const& framePaths, double const fps)
 {
     ELLM_CHECK(!framePaths.empty(), "loadRgbVideoFromFrames: framePaths is empty");
